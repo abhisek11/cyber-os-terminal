@@ -132,7 +132,7 @@ bash install.sh --uninstall                                          # Linux / m
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall   # Windows
 ```
 
-The installer backs up your shell rc file to `<file>.cyber_backup` before editing it, and it copies `starship.toml` to `~/.config/starship.toml` (restore your own copy if you had one).
+The installer backs up your shell rc file to `<file>.cyber_backup` before editing it, and it copies `starship.toml` to `~/.config/starship.toml`. If you already had a different Starship config there, it is saved first as `~/.config/starship.toml.cyber_backup`, and `--uninstall` puts it back.
 
 ---
 

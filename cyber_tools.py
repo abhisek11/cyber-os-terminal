@@ -827,32 +827,83 @@ def tool_recon(target: str):
 # ============================================================================
 # 5. SSL/TLS CERTIFICATE & CIPHER INSPECTOR
 # ============================================================================
-def tool_ssl_inspector(target: str):
+def parse_ssl_target(target: str) -> Tuple[str, int]:
+    """Split `--ssl` input into (host, port). Accepts URLs, `host`, `host:port`, `[v6]`, `[v6]:port` and bare IPv6."""
+    target = target.strip()
     if "://" in target:
         parsed = urllib.parse.urlparse(target)
-        host = parsed.hostname or target
-        port = parsed.port or 443
-    elif ":" in target:
-        host, port_s = target.rsplit(":", 1)
-        port = int(port_s)
-    else:
-        host, port = target, 443
+        return parsed.hostname or target, parsed.port or 443
+    if target.startswith("["):
+        host, _, rest = target[1:].partition("]")
+        if rest.startswith(":") and rest[1:]:
+            return host, int(rest[1:])
+        return host, 443
+    if target.count(":") == 1:
+        host, port_s = target.split(":")
+        return host, int(port_s)
+    # No colon, or several colons (a bare IPv6 address, which cannot carry a port).
+    return target, 443
+
+
+def decode_der_certificate(der: bytes) -> dict:
+    """Decode a DER certificate into the dict shape of `getpeercert()`, also for certificates that failed verification."""
+    import tempfile
+
+    pem = ssl.DER_cert_to_PEM_cert(der)
+    fd, path = tempfile.mkstemp(suffix=".pem")
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(pem)
+        return ssl._ssl._test_decode_cert(path)  # type: ignore[attr-defined]
+    finally:
+        os.unlink(path)
+
+
+def fetch_tls_info(host: str, port: int, timeout: float = 4.0):
+    """Handshake with `host:port`. Returns (cert, cipher, version, verify_error).
+
+    Verifies the chain first. If that fails, retries without verification so the
+    certificate can still be shown, and returns the verification failure reason.
+    """
+    verify_error = None
+    for verify in (True, False):
+        ctx = ssl.create_default_context()
+        if not verify:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        try:
+            with socket.create_connection((host, port), timeout=timeout) as sock:
+                with ctx.wrap_socket(sock, server_hostname=host) as ssock:
+                    der = ssock.getpeercert(binary_form=True)
+                    cert = ssock.getpeercert() if verify else decode_der_certificate(der)
+                    return cert, ssock.cipher(), ssock.version(), verify_error
+        except ssl.SSLCertVerificationError as e:
+            if not verify:
+                raise
+            verify_error = e.verify_message or str(e)
+    raise RuntimeError("unreachable")  # pragma: no cover
+
+
+def tool_ssl_inspector(target: str):
+    try:
+        host, port = parse_ssl_target(target)
+    except ValueError:
+        print(f"\n  {RED}✖ Invalid target: {target}{RESET}\n")
+        return
 
     print_header(
         "CYBER-SSL // TLS HANDSHAKE, CIPHER & X.509 CERTIFICATE AUDITOR",
-        f"Target Endpoint: {host}:{port}",
+        f"Target Endpoint: {f'[{host}]' if ':' in host else host}:{port}",
     )
 
-    ctx = ssl.create_default_context()
     try:
-        with socket.create_connection((host, port), timeout=4.0) as sock:
-            with ctx.wrap_socket(sock, server_hostname=host) as ssock:
-                cert = ssock.getpeercert()
-                cipher = ssock.cipher()
-                version = ssock.version()
+        cert, cipher, version, verify_error = fetch_tls_info(host, port)
     except Exception as e:
         print(f"\n  {RED}✖ TLS Handshake Error: {e}{RESET}\n")
         return
+
+    if verify_error:
+        print(f"\n  {RED}{BOLD}✖ VERIFICATION FAILED: {verify_error}{RESET}")
 
     subject = dict(x[0] for x in cert.get("subject", ()))
     issuer = dict(x[0] for x in cert.get("issuer", ()))

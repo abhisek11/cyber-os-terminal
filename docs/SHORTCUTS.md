@@ -20,8 +20,10 @@ range before extra flags. `cyber-find` likewise takes a query and directory befo
 Other fixed-positional tools such as `cyber-hash` take their value before extra flags.
 Forwarded flags must be supported by the underlying CLI; this does not add `--json` or `--timeout`.
 
-The multi-word query shortcuts (`cyber-search`, `cyber-history`, `cyber-web`) retain their
-existing query handling. Their PowerShell multi-word behavior is tracked separately in #50.
+The multi-word query shortcuts (`cyber-search`, `cyber-history`, `cyber-web`) join the rest of
+the line into one query on every shell, so `cyber-search langgraph agents` works without quotes
+in PowerShell too (fixed in #50). Each still applies its default query (`cyber`, `recent`,
+`cybersecurity`) when called with no arguments.
 
 Run `python -m unittest discover -s tests -v` to verify argument forwarding. Tests source the
 profiles in installed Bash, zsh, or PowerShell instances and record Python arguments. They do

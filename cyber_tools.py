@@ -886,7 +886,15 @@ def tool_ssl_inspector(target: str):
 # ============================================================================
 # 6. HTTP SECURITY HEADER & SERVER AUDITOR
 # ============================================================================
-def tool_http_headers(url: str):
+def _tls_failure(error: BaseException):
+    """The certificate error behind a failed request, or None if it failed for another reason."""
+    reason = getattr(error, "reason", error)
+    if isinstance(reason, (ssl.SSLCertVerificationError, ssl.CertificateError)):
+        return reason
+    return None
+
+
+def tool_http_headers(url: str, insecure: bool = False):
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
 
@@ -895,9 +903,14 @@ def tool_http_headers(url: str):
         f"Target URL: {url}",
     )
 
+    # Verify certificates by default: an auditor that silently accepts an invalid or
+    # intercepted certificate gives a false sense of safety.
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        print(f"\n  {RED}{BOLD}⚠ --insecure: TLS certificate verification is OFF.{RESET}")
+        print(f"  {YELLOW}Anyone on the network path could be answering for this host.{RESET}")
 
     try:
         req = urllib.request.Request(
@@ -905,15 +918,32 @@ def tool_http_headers(url: str):
         )
         with urllib.request.urlopen(req, timeout=5.0, context=ctx) as resp:
             status = resp.status
+            final_url = resp.geturl()
             headers = {k.lower(): v for k, v in resp.headers.items()}
     except urllib.error.HTTPError as e:
         status = e.code
+        final_url = e.geturl() or url
         headers = {k.lower(): v for k, v in e.headers.items()}
     except Exception as e:
-        print(f"\n  {RED}✖ HTTP Request failed: {e}{RESET}\n")
+        tls_error = _tls_failure(e)
+        if tls_error is not None:
+            print(f"\n  {RED}{BOLD}✖ TLS certificate verification failed{RESET}")
+            reason = getattr(tls_error, "verify_message", None) or str(tls_error)
+            print("  " + truncate_visible(f"{RED}{reason}{RESET}", BOX_INNER_WIDTH - 2))
+            print(f"  {GRAY}The certificate is invalid, expired, self-signed or for another host, so the")
+            print(f"  headers were not graded. To inspect them anyway, re-run with --insecure.{RESET}\n")
+        else:
+            print(f"\n  {RED}✖ HTTP Request failed: {e}{RESET}\n")
         return
 
     print(f"\n  {GRAY}▸ HTTP STATUS    :{RESET} {GREEN if status < 400 else YELLOW}{BOLD}HTTP {status}{RESET}")
+    if final_url and final_url != url:
+        print("  " + truncate_visible(f"{GRAY}▸ GRADED URL     :{RESET} {CYAN}{final_url}{RESET}",
+                                      BOX_INNER_WIDTH - 2))
+        print(f"  {GRAY}  (redirects were followed; this is the page graded below){RESET}")
+    if not 200 <= status < 400:
+        print(f"  {YELLOW}⚠ HTTP {status} is an error response. Error pages often lack a site's real")
+        print(f"    security headers, so the grade below may not reflect its configuration.{RESET}")
     print(f"  {GRAY}▸ SERVER BANNER  :{RESET} {CYAN}{headers.get('server', 'Hidden / Hardened')}{RESET}")
     print(f"  {GRAY}▸ X-POWERED-BY   :{RESET} {YELLOW}{headers.get('x-powered-by', 'None (Good)')}{RESET}\n")
 
@@ -1524,6 +1554,8 @@ def main():
     parser.add_argument("--recon", metavar="DOMAIN_OR_IP", help="DNS, reverse PTR, and ASN/Geo reconnaissance")
     parser.add_argument("--ssl", metavar="HOST", help="SSL/TLS certificate & cipher suite inspector")
     parser.add_argument("--headers", metavar="URL", help="HTTP security header & server posture auditor")
+    parser.add_argument("--insecure", action="store_true",
+                        help="With --headers: skip TLS certificate verification (unsafe; for testing only)")
     parser.add_argument("--conn", action="store_true", help="Active TCP network connections & listening sockets")
     parser.add_argument("--hash", metavar="TEXT_OR_FILE", help="Compute MD5, SHA1, SHA256, SHA512, BLAKE2b digests")
     parser.add_argument("--decode", metavar="PAYLOAD", help="Decode Base64, Hex, URL, or inspect JWT token")
@@ -1547,7 +1579,7 @@ def main():
     elif args.ssl:
         tool_ssl_inspector(args.ssl)
     elif args.headers:
-        tool_http_headers(args.headers)
+        tool_http_headers(args.headers, insecure=args.insecure)
     elif args.conn:
         tool_connections()
     elif args.hash:

@@ -1032,6 +1032,34 @@ def tool_crypto_hash(target: str):
     print()
 
 
+BASE64_TEXT_RE = re.compile(r"^[A-Za-z0-9+/_-]+=*$")
+
+
+def decode_base64_text(payload: str) -> Optional[str]:
+    """Return the text a Base64 or Base64-URL payload holds, or None if it is not one."""
+    candidate = payload.strip()
+    if not BASE64_TEXT_RE.match(candidate):
+        return None
+    data = candidate.rstrip("=")
+    if len(data) % 4 == 1:
+        return None
+    padded = data + "=" * (-len(data) % 4)
+    if "-" in data or "_" in data:
+        if "+" in data or "/" in data:
+            return None
+        padded = padded.replace("-", "+").replace("_", "/")
+    try:
+        text = base64.b64decode(padded, validate=True).decode("utf-8", errors="replace")
+    except ValueError:
+        return None
+    if not text:
+        return None
+    printable = sum(1 for c in text if c != "\ufffd" and (c.isprintable() or c in "\t\r\n"))
+    if printable / len(text) <= 0.9:
+        return None
+    return text
+
+
 def tool_decode(payload: str):
     print_header(
         "CYBER-DECODE // UNIVERSAL PAYLOAD & JWT TOKEN INSPECTOR",
@@ -1052,6 +1080,9 @@ def tool_decode(payload: str):
                 print(f"\n  {CYAN}{BOLD}▸ JWT {label}:{RESET}")
                 for line in pretty.splitlines():
                     print(f"    {GREEN}{line}{RESET}")
+                alg = parsed.get("alg") if isinstance(parsed, dict) else None
+                if label == "HEADER" and isinstance(alg, str) and alg.lower() == "none":
+                    print(f"    {RED}{BOLD}⚠ alg: none — unsigned token, anyone can forge it{RESET}")
                 if label == "PAYLOAD" and "exp" in parsed:
                     exp_dt = datetime.datetime.fromtimestamp(int(parsed["exp"]), datetime.timezone.utc)
                     now_dt = datetime.datetime.now(datetime.timezone.utc)
@@ -1062,13 +1093,9 @@ def tool_decode(payload: str):
         print(f"\n  {PURPLE}▸ SIGNATURE (Base64URL):{RESET} {GRAY}{parts[2]}{RESET}\n")
         return
 
-    try:
-        padded = payload.strip() + "=" * ((4 - len(payload.strip()) % 4) % 4)
-        b64_out = base64.b64decode(padded, validate=False).decode("utf-8", errors="ignore")
-        if b64_out and any(c in string.printable for c in b64_out):
-            print(f"  {CYAN}{BOLD}▸ BASE64 DECODED :{RESET} {GREEN}{b64_out}{RESET}")
-    except Exception:
-        pass
+    b64_out = decode_base64_text(payload)
+    if b64_out is not None:
+        print(f"  {CYAN}{BOLD}▸ BASE64 DECODED :{RESET} {GREEN}{b64_out}{RESET}")
 
     clean_hex = re.sub(r"^0x|\s+", "", payload.strip())
     if len(clean_hex) % 2 == 0 and all(c in string.hexdigits for c in clean_hex):

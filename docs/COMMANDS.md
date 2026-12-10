@@ -294,7 +294,7 @@ cyber-hash ~/Downloads/ubuntu-24.04.iso        # compare with the publisher's SH
 
 ### `cyber-decode`
 
-Auto-detects and decodes a payload: **JWT** (pretty-prints header and payload, shows the signature), **Base64**, **hex** and **URL-encoding**, and also shows the input re-encoded as Base64 and hex.
+Auto-detects and decodes a payload: **JWT** (pretty-prints header and payload, shows the signature, warns when `alg` is `none`), **Base64** (standard or URL-safe, shown only when it decodes to readable text), **hex** and **URL-encoding**, and also shows the input re-encoded as Base64 and hex.
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |

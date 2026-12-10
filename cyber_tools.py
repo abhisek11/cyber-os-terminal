@@ -197,14 +197,18 @@ def plural(count: int, singular: str, plural_form: Optional[str] = None) -> str:
     return f"{count} {plural_form if plural_form is not None else singular + 's'}"
 
 
-def shannon_entropy(data: str) -> float:
-    if not data:
-        return 0.0
-    freq: Dict[str, int] = {}
-    for ch in data:
-        freq[ch] = freq.get(ch, 0) + 1
-    length = len(data)
-    return -sum((count / length) * math.log2(count / length) for count in freq.values())
+def password_entropy_bits(length: int, alphabet_size: int) -> float:
+    """Strength of a password of `length` chars drawn uniformly from `alphabet_size` symbols."""
+    return length * math.log2(alphabet_size)
+
+
+def generate_password(length: int, char_classes: Tuple[str, ...]) -> str:
+    """Draw a password from all classes combined, redrawing until each class appears at least once."""
+    alphabet = "".join(char_classes)
+    while True:
+        password = "".join(secrets.choice(alphabet) for _ in range(length))
+        if all(any(ch in chars for ch in password) for chars in char_classes):
+            return password
 
 
 # ============================================================================
@@ -1098,17 +1102,19 @@ def tool_keygen(length: int = 32):
         f"Cryptographic Random Generator (Length: {length})",
     )
 
-    alphabet_full = string.ascii_letters + string.digits + "!@#$%^&*()-_=+[]{}|;:,.<>?"
+    complex_classes = (string.ascii_lowercase, string.ascii_uppercase, string.digits, "!@#$%^&*()-_=+[]{}|;:,.<>?")
+    alphabet_full = "".join(complex_classes)
     alphabet_alnum = string.ascii_letters + string.digits
 
-    pw_complex = "".join(secrets.choice(alphabet_full) for _ in range(length))
+    pw_complex = generate_password(length, complex_classes)
     pw_alnum = "".join(secrets.choice(alphabet_alnum) for _ in range(length))
     api_token = f"cyber_live_{secrets.token_urlsafe(24)}"
     hex_key = secrets.token_hex(32)
     b64_key = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
     uuid_val = str(uuid.uuid4())
 
-    ent_bits = shannon_entropy(pw_complex) * len(pw_complex)
+    ent_complex = password_entropy_bits(length, len(alphabet_full))
+    ent_alnum = password_entropy_bits(length, len(alphabet_alnum))
 
     print(f"\n  {CYAN}{BOLD}▸ ULTRA PASSWORD  :{RESET} {GREEN}{BOLD}{pw_complex}{RESET}")
     print(f"  {CYAN}{BOLD}▸ ALPHANUMERIC    :{RESET} {WHITE}{pw_alnum}{RESET}")
@@ -1116,7 +1122,10 @@ def tool_keygen(length: int = 32):
     print(f"  {BLUE}{BOLD}▸ AES-256 HEX KEY :{RESET} {CYAN}{hex_key}{RESET}")
     print(f"  {PURPLE}{BOLD}▸ BASE64 SECRET   :{RESET} {WHITE}{b64_key}{RESET}")
     print(f"  {GRAY}{BOLD}▸ UUIDv4 NODE ID  :{RESET} {GRAY}{uuid_val}{RESET}")
-    print(f"\n  {YELLOW}⚡ ENTROPY RATING :{RESET} {GREEN}{BOLD}{ent_bits:.1f} bits{RESET} (Cryptographically Secure)\n")
+    print(
+        f"\n  {YELLOW}⚡ ENTROPY RATING :{RESET} ULTRA {GREEN}{BOLD}{ent_complex:.1f} bits{RESET}"
+        f" · ALPHANUMERIC {GREEN}{BOLD}{ent_alnum:.1f} bits{RESET}\n"
+    )
 
 
 # ============================================================================

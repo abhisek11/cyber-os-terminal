@@ -406,17 +406,25 @@ def find_pids_by_port(port: int) -> List[int]:
 PORT_SPEC_HINT = "use e.g. 22,80,443 or 1-1024"
 
 
+def is_port_number(text: str) -> bool:
+    # ASCII digits only: str.isdigit() also accepts '²', '٣' and full-width digits.
+    return re.fullmatch(r"[0-9]+", text) is not None
+
+
 def parse_port_spec(spec: str) -> List[int]:
     if not spec or spec.lower() == "common":
         return sorted(COMMON_PORTS.keys())
+    body = spec.strip()
+    if body.endswith(","):
+        body = body[:-1]  # allow one trailing comma, as in pasted lists like "22,80,"
     ports = set()
-    for part in spec.split(","):
+    for part in body.split(","):
         part = part.strip()
         if not part:
-            raise ValueError(f"Invalid port spec '{spec}' — {PORT_SPEC_HINT}")
+            raise ValueError(f"Empty entry in port spec '{spec}' — {PORT_SPEC_HINT}")
         if "-" in part:
             start_s, end_s = (edge.strip() for edge in part.split("-", 1))
-            if not (start_s.isdigit() and end_s.isdigit()):
+            if not (is_port_number(start_s) and is_port_number(end_s)):
                 raise ValueError(f"Invalid port spec '{part}' — {PORT_SPEC_HINT}")
             start, end = int(start_s), int(end_s)
             if start > end:
@@ -425,7 +433,7 @@ def parse_port_spec(spec: str) -> List[int]:
             if start > end:
                 raise ValueError(f"Port range '{part}' is outside 1-65535 — {PORT_SPEC_HINT}")
             ports.update(range(start, end + 1))
-        elif part.isdigit():
+        elif is_port_number(part):
             p = int(part)
             if not 1 <= p <= 65535:
                 raise ValueError(f"Port '{part}' is outside 1-65535 — {PORT_SPEC_HINT}")

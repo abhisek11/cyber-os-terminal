@@ -140,7 +140,7 @@ cyber-ports -Target 127.0.0.1 -Range "22,80,443"   # quote lists in PowerShell
 
 ![Terminal output for a localhost port scan](screenshots/commands/cyber-ports.png)
 
-How ranges are read (from PR #47): ends are inclusive, `1024-1` is treated as `1-1024`, `0-2` is trimmed to `1,2`, and bad input such as `web-80` prints a red `✖ Invalid port spec` message. Planned: IPv6, UDP and `--top 1000` ([#23](https://github.com/abhisek11/cyber-os-terminal/issues/23)).
+How ranges are read (from PR #47): ends are inclusive, `1024-1` is treated as `1-1024`, `0-2` is trimmed to `1,2`, one trailing comma (`22,80,`) is ignored, only ASCII digits count as port numbers, bad input such as `web-80` prints a red `✖ Invalid port spec` message, and an empty entry such as `22,,80` prints `✖ Empty entry in port spec`. Planned: IPv6, UDP and `--top 1000` ([#23](https://github.com/abhisek11/cyber-os-terminal/issues/23)).
 
 ### `cyber-kill`
 

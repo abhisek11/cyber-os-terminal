@@ -286,7 +286,7 @@ def _discover_browser_dbs() -> List[Tuple[str, str, str]]:
 def search_browser_history(query: str = "", limit: int = 25) -> List[Dict[str, Any]]:
     """Query all discovered browser SQLite databases safely (even if locked by active browser)."""
     dbs = _discover_browser_dbs()
-    results: List[Dict[str, Any]] = []
+    results: List[Tuple[datetime.datetime, Dict[str, Any]]] = []
     q_clean = "" if query.strip() in ("*", "all", "recent") else query.strip()
     like_pat = f"%{q_clean}%"
 
@@ -295,6 +295,15 @@ def search_browser_history(query: str = "", limit: int = 25) -> List[Dict[str, A
         os.close(tmp_fd)
         try:
             shutil.copy2(db_path, tmp_path)
+            # Browsers keep the newest writes in the -wal/-shm sidecars; copy them
+            # alongside the database so recent history isn't lost.
+            for sidecar_suffix in ("-wal", "-shm"):
+                sidecar_src = db_path + sidecar_suffix
+                if os.path.exists(sidecar_src):
+                    try:
+                        shutil.copy2(sidecar_src, tmp_path + sidecar_suffix)
+                    except Exception:
+                        pass
             conn = sqlite3.connect(tmp_path, timeout=2.0)
             cur = conn.cursor()
             if btype == "chromium":
@@ -304,27 +313,26 @@ def search_browser_history(query: str = "", limit: int = 25) -> List[Dict[str, A
                     FROM urls
                     WHERE (url LIKE ? OR title LIKE ?)
                     ORDER BY last_visit_time DESC
-                    LIMIT ?
                     """,
-                    (like_pat, like_pat, limit),
+                    (like_pat, like_pat),
                 )
                 for url, title, vcount, last_vt in cur.fetchall():
                     # Chrome timestamp is microseconds since 1601-01-01
-                    ts_str = "—"
+                    visited_at = None
                     if last_vt and last_vt > 0:
                         try:
                             epoch_sec = (last_vt / 1_000_000.0) - 11644473600.0
                             if epoch_sec > 0:
-                                ts_str = datetime.datetime.fromtimestamp(epoch_sec).strftime("%Y-%m-%d %H:%M")
+                                visited_at = datetime.datetime.fromtimestamp(epoch_sec)
                         except Exception:
                             pass
-                    results.append({
+                    results.append((visited_at or datetime.datetime.min, {
                         "browser": bname,
                         "title": (title or url)[:65],
                         "url": url,
                         "visits": vcount or 1,
-                        "time": ts_str,
-                    })
+                        "time": visited_at.strftime("%Y-%m-%d %H:%M") if visited_at else "—",
+                    }))
             elif btype == "firefox":
                 cur.execute(
                     """
@@ -332,34 +340,35 @@ def search_browser_history(query: str = "", limit: int = 25) -> List[Dict[str, A
                     FROM moz_places
                     WHERE (url LIKE ? OR title LIKE ?) AND visit_count > 0
                     ORDER BY last_visit_date DESC
-                    LIMIT ?
                     """,
-                    (like_pat, like_pat, limit),
+                    (like_pat, like_pat),
                 )
                 for url, title, vcount, last_vd in cur.fetchall():
-                    ts_str = "—"
+                    visited_at = None
                     if last_vd and last_vd > 0:
                         try:
-                            ts_str = datetime.datetime.fromtimestamp(last_vd / 1_000_000.0).strftime("%Y-%m-%d %H:%M")
+                            visited_at = datetime.datetime.fromtimestamp(last_vd / 1_000_000.0)
                         except Exception:
                             pass
-                    results.append({
+                    results.append((visited_at or datetime.datetime.min, {
                         "browser": bname,
                         "title": (title or url)[:65],
                         "url": url,
                         "visits": vcount or 1,
-                        "time": ts_str,
-                    })
+                        "time": visited_at.strftime("%Y-%m-%d %H:%M") if visited_at else "—",
+                    }))
             conn.close()
         except Exception:
             pass
         finally:
-            try:
-                os.remove(tmp_path)
-            except Exception:
-                pass
+            for stray in (tmp_path, tmp_path + "-wal", tmp_path + "-shm"):
+                try:
+                    os.remove(stray)
+                except Exception:
+                    pass
 
-    return results[:limit]
+    results.sort(key=lambda item: item[0], reverse=True)
+    return [entry for _, entry in results[:limit]]
 
 
 def render_browser_history(query: str = "recent", limit: int = 25):

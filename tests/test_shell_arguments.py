@@ -33,6 +33,16 @@ for command, option, value in [
     ("nmap", "--nmap", "localhost"),
 ]:
     CASES.append(("cyber-" + command, [value, "--help"], [option, value, "--help"]))
+for command, option, default in [
+    ("search", "--omni", "cyber"),
+    ("history", "--history", "recent"),
+    ("web", "--web", "cybersecurity"),
+]:
+    CASES.append(("cyber-" + command, [], [option, default]))
+    CASES.append(("cyber-" + command, ["langgraph", "agents", "tutorial"],
+                 [option, "langgraph agents tutorial"]))
+    CASES.append(("cyber-" + command, ["rust async", "tutorial"],
+                 [option, "rust async tutorial"]))
 
 
 class ShellArgumentsTest(unittest.TestCase):
@@ -93,6 +103,27 @@ foreach ($case in (ConvertFrom-Json $env:CYBER_TEST_CASES)) {
                 if command == "cyber-kill" and "--force" not in args:
                     expected = [*expected, "--force"]
                 self.assertEqual([str(value) for value in json.loads(line)[1:]], expected)
+
+    def test_powershell_cyber_cockpit(self):
+        shell = shutil.which("pwsh") or shutil.which("powershell")
+        if not shell:
+            self.skipTest("PowerShell is not installed")
+        script = """
+$ErrorActionPreference = 'Stop'
+$env:CYBER_HUD_SHOWN = '1'
+. $env:CYBER_TEST_PROFILE
+$PythonExe = 'capture-python'
+function capture-python { ConvertTo-Json -Compress -InputObject @($args) }
+function wt { ConvertTo-Json -Compress -InputObject @($args) }
+cyber-cockpit
+"""
+        env = dict(os.environ, CYBER_TEST_PROFILE=str(ROOT / "cyberpunk_profile.ps1"))
+        result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", script],
+                                capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = ["-w", "0", "split-pane", "--size", "0.4", "--", "capture-python",
+                    str(ROOT / "scifi_hud.py"), "--watch"]
+        self.assertEqual([str(value) for value in json.loads(result.stdout.strip())], expected)
 
 
 if __name__ == "__main__":

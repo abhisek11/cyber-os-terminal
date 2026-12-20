@@ -95,18 +95,18 @@ cyber-scan
 
 ### `cyber-cockpit`
 
-Opens a tmux session named `cyberdeck` using the bundled cyberpunk tmux theme: the live HUD on the left, a shell on the right. Run it again to re-attach. Without tmux it falls back to `cyber-watch`.
+Opens a tmux session named `cyberdeck` using the bundled cyberpunk tmux theme: the live HUD on the left, a shell on the right. Run it again to re-attach. On Windows, `cyber-cockpit` opens a Windows Terminal split pane with the live HUD when `wt` (Windows Terminal) is available, and otherwise falls back to `cyber-watch` style live HUD.
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |
-| `cyber-cockpit` | *not available yet* ([#50](https://github.com/abhisek11/cyber-os-terminal/issues/50)) | `tmux -f tmux.cyberpunk.conf new-session -A -s cyberdeck "python3 scifi_hud.py --watch"` |
+| `cyber-cockpit` | `cyber-cockpit` (Windows Terminal split) | `tmux -f tmux.cyberpunk.conf new-session -A -s cyberdeck "python3 scifi_hud.py --watch"` |
 
 ```bash
 cyber-cockpit                 # start or re-attach
 tmux kill-session -t cyberdeck  # close it completely
 ```
 
-Requires `tmux` (`sudo apt install tmux` / `brew install tmux`).
+Requires `tmux` on Linux/macOS (`sudo apt install tmux` / `brew install tmux`); on Windows it needs Windows Terminal (preinstalled on Windows 11) and runs the live HUD otherwise.
 
 ---
 
@@ -409,7 +409,7 @@ bash install.sh --packages       # install the missing ones (Linux/macOS)
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |
-| `cyber-search QUERY…` | `cyber-search "QUERY"` | `python3 cyber_search.py QUERY` or `--omni QUERY` |
+| `cyber-search QUERY…` | `cyber-search QUERY…` | `python3 cyber_search.py QUERY` or `--omni QUERY` |
 
 | Flag (direct) | Meaning |
 | :-- | :-- |
@@ -417,12 +417,13 @@ bash install.sh --packages       # install the missing ones (Linux/macOS)
 
 ```bash
 cyber-search langgraph                 # one word
-cyber-search kafka consumer lag        # several words (bash/zsh)
+cyber-search kafka consumer lag        # several words
 python3 cyber_search.py --omni "rate limiter" --json | jq .
 ```
 
 ```powershell
-cyber-search "kafka consumer lag"      # PowerShell needs quotes for now (#50)
+cyber-search kafka consumer lag        # multi-word, no quotes needed
+cyber-search "kafka consumer lag"       # quoted values also work
 ```
 
 Your query is sent to DuckDuckGo, Wikipedia and GitHub. For private terms use `cyber-find` / `cyber-history` instead (an `--offline` switch is planned: [#20](https://github.com/abhisek11/cyber-os-terminal/issues/20)).
@@ -455,7 +456,7 @@ Searches your **local** browser history (Chrome, Chromium, Brave, Edge, Firefox)
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |
-| `cyber-history [query…]` | `cyber-history [-Query]` | `python3 cyber_search.py --history [QUERY]` |
+| `cyber-history [query…]` | `cyber-history [query…]` | `python3 cyber_search.py --history [QUERY]` |
 
 | Argument | Default | Meaning |
 | :-- | :-- | :-- |
@@ -476,7 +477,7 @@ Searches the web from the terminal: DuckDuckGo results, matching Wikipedia artic
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |
-| `cyber-web QUERY…` | `cyber-web "QUERY"` | `python3 cyber_search.py --web QUERY [--open]` |
+| `cyber-web QUERY…` | `cyber-web QUERY…` | `python3 cyber_search.py --web QUERY [--open]` |
 
 | Flag (direct) | Meaning |
 | :-- | :-- |

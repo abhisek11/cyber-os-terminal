@@ -254,7 +254,7 @@ Expired or self-signed certificates currently fail the handshake and only show a
 
 ### `cyber-headers`
 
-Fetches a URL and grades its HTTP security headers from **A+ to F**: `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and shows the `Server` and `X-Powered-By` headers, which can reveal your software versions.
+Fetches a URL and grades its HTTP security headers from **A+ to F**: `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and shows the `Server` and `X-Powered-By` headers, which can reveal your software versions. Redirects are followed and the final URL is shown; a warning is printed if any redirect downgrades HTTPS to HTTP or changes host (adding or dropping a leading `www.` does not count as a host change).
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |

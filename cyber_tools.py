@@ -894,6 +894,67 @@ def tool_ssl_inspector(target: str):
 # ============================================================================
 # 6. HTTP SECURITY HEADER & SERVER AUDITOR
 # ============================================================================
+def _norm_host(host: str) -> str:
+    """Host for comparison: lowercase, no trailing dot, no leading "www."."""
+    host = (host or "").lower().rstrip(".")
+    return host[4:] if host.startswith("www.") else host
+
+
+def redirect_warnings(chain: List[str]) -> List[Tuple[str, str]]:
+    """Warnings for each redirect hop in `chain` (requested URL first, final URL last).
+
+    Returns (kind, message) pairs: "downgrade" when a hop goes from HTTPS to
+    plain HTTP, and "host" when a hop lands on a different host than the
+    previous URL. Same-host hops, HTTP-to-HTTPS upgrades, and hops that only
+    add or drop a leading "www." warn about nothing.
+    """
+    warnings = []
+    for prev_url, next_url in zip(chain, chain[1:]):
+        prev = urllib.parse.urlparse(prev_url)
+        nxt = urllib.parse.urlparse(next_url)
+        if prev.scheme.lower() == "https" and nxt.scheme.lower() == "http":
+            warnings.append(
+                ("downgrade", f"Redirect downgraded HTTPS to HTTP: {prev_url} → {next_url}")
+            )
+        prev_host = (prev.hostname or "").lower().rstrip(".")
+        next_host = (nxt.hostname or "").lower().rstrip(".")
+        if prev_host and next_host and _norm_host(prev_host) != _norm_host(next_host):
+            warnings.append(
+                ("host", f"Redirect changed host: {prev_host} → {next_host} ({next_url})")
+            )
+    return warnings
+
+
+class _RecordingRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follow redirects like the default handler, but remember every hop."""
+
+    def __init__(self):
+        super().__init__()
+        self.redirects: List[str] = []
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # http_error_302 normally hands over an absolute URL already; resolving
+        # here too keeps a relative Location from breaking the next request.
+        newurl = urllib.parse.urljoin(req.full_url, newurl)
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is not None:
+            self.redirects.append(newurl)
+        return new_req
+
+
+def _print_redirect_warnings(chain: List[str]):
+    """Show where redirects landed and warn about downgrades / host changes."""
+    if len(chain) > 1:
+        line = (
+            f"  {GRAY}▸ FINAL URL    :{RESET} {CYAN}{chain[-1]}{RESET} "
+            f"{GRAY}({plural(len(chain) - 1, 'redirect')}){RESET}"
+        )
+        print(truncate_visible(line, BOX_INNER_WIDTH))
+    for kind, message in redirect_warnings(chain):
+        color = RED if kind == "downgrade" else YELLOW
+        print(truncate_visible(f"  {color}{BOLD}⚠ WARNING:{RESET} {color}{message}{RESET}", BOX_INNER_WIDTH))
+
+
 def tool_http_headers(url: str):
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
@@ -907,21 +968,35 @@ def tool_http_headers(url: str):
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
 
+    redirect_handler = _RecordingRedirectHandler()
+    opener = urllib.request.build_opener(
+        redirect_handler, urllib.request.HTTPSHandler(context=ctx)
+    )
+    final_url = url
     try:
         req = urllib.request.Request(
             url, method="GET", headers={"User-Agent": f"CyberOS-SecAudit/{__version__}"}
         )
-        with urllib.request.urlopen(req, timeout=5.0, context=ctx) as resp:
+        with opener.open(req, timeout=5.0) as resp:
             status = resp.status
             headers = {k.lower(): v for k, v in resp.headers.items()}
+            final_url = resp.geturl() or url
     except urllib.error.HTTPError as e:
         status = e.code
-        headers = {k.lower(): v for k, v in e.headers.items()}
+        headers = {k.lower(): v for k, v in (e.headers or {}).items()}
+        final_url = e.geturl() or url
     except Exception as e:
-        print(f"\n  {RED}✖ HTTP Request failed: {e}{RESET}\n")
+        print(f"\n  {RED}✖ HTTP Request failed: {e}{RESET}")
+        _print_redirect_warnings([url] + redirect_handler.redirects)
+        print()
         return
 
+    chain = [url] + redirect_handler.redirects
+    if final_url != chain[-1]:
+        chain.append(final_url)
+
     print(f"\n  {GRAY}▸ HTTP STATUS    :{RESET} {GREEN if status < 400 else YELLOW}{BOLD}HTTP {status}{RESET}")
+    _print_redirect_warnings(chain)
     print(f"  {GRAY}▸ SERVER BANNER  :{RESET} {CYAN}{headers.get('server', 'Hidden / Hardened')}{RESET}")
     print(f"  {GRAY}▸ X-POWERED-BY   :{RESET} {YELLOW}{headers.get('x-powered-by', 'None (Good)')}{RESET}\n")
 

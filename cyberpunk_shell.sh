@@ -139,7 +139,7 @@ alias grep='grep --color=auto'
 alias df='df -h'
 alias free='free -h'
 alias ports='ss -tulanp'
-alias glog='git log --graph --oneline --decorate --all --color=always'
+alias glog='git log --graph --oneline --decorate --all --color=auto'
 alias gs='git status -sb'
 
 # ----------------------------------------------------------------------------

@@ -106,41 +106,58 @@ cyber-cockpit() {
 # ----------------------------------------------------------------------------
 # 2. SMART NEXT-GEN CLI REPLACEMENTS
 # ----------------------------------------------------------------------------
-if command -v eza >/dev/null 2>&1; then
-    alias ls='eza --icons --group-directories-first --color=always'
-    alias ll='eza -lah --icons --group-directories-first --git'
-    alias la='eza -a --icons --group-directories-first'
-    alias lt='eza --tree --level=2 --icons'
-elif command -v lsd >/dev/null 2>&1; then
-    alias ls='lsd --group-dirs=first'
-    alias ll='lsd -lah --group-dirs=first'
-    alias la='lsd -A --group-dirs=first'
-    alias lt='lsd --tree --depth=2'
-else
-    alias ls='ls --color=auto --group-directories-first'
-    alias ll='ls -lah --color=auto --group-directories-first'
-    alias la='ls -A --color=auto --group-directories-first'
-fi
+# Set CYBER_OS_NO_ALIASES=1 before sourcing this file to keep your own ls, cat, top, ...
+if [[ "${CYBER_OS_NO_ALIASES:-}" != "1" ]]; then
+    if command -v eza >/dev/null 2>&1; then
+        alias ls='eza --icons --group-directories-first --color=auto'
+        alias ll='eza -lah --icons --group-directories-first --git'
+        alias la='eza -a --icons --group-directories-first'
+        alias lt='eza --tree --level=2 --icons'
+    elif command -v lsd >/dev/null 2>&1; then
+        alias ls='lsd --group-dirs=first'
+        alias ll='lsd -lah --group-dirs=first'
+        alias la='lsd -A --group-dirs=first'
+        alias lt='lsd --tree --depth=2'
+    else
+        alias ls='ls --color=auto --group-directories-first'
+        alias ll='ls -lah --color=auto --group-directories-first'
+        alias la='ls -A --color=auto --group-directories-first'
+    fi
 
-if command -v batcat >/dev/null 2>&1; then
-    alias cat='batcat --style=numbers,changes --color=always --paging=never'
-    alias bat='batcat'
-elif command -v bat >/dev/null 2>&1; then
-    alias cat='bat --style=numbers,changes --color=always --paging=never'
-fi
+    if command -v batcat >/dev/null 2>&1; then
+        _CYBER_BAT=batcat
+        alias bat='batcat'
+    elif command -v bat >/dev/null 2>&1; then
+        _CYBER_BAT=bat
+    else
+        _CYBER_BAT=""
+    fi
+    if [[ -n "$_CYBER_BAT" ]]; then
+        # Pretty output on a terminal, the real cat in pipes and redirects.
+        # A first argument with "-" also gets the real cat, because bat does not know every cat flag.
+        _cyber_cat() {
+            if [[ -t 1 && "${1:-}" != -* ]]; then
+                command "$_CYBER_BAT" --style=numbers,changes --color=auto --paging=never "$@"
+            else
+                command cat "$@"
+            fi
+        }
+        alias cat='_cyber_cat'
+    fi
 
-if command -v btop >/dev/null 2>&1; then
-    alias top='btop'
-elif command -v htop >/dev/null 2>&1; then
-    alias top='htop'
-fi
+    if command -v btop >/dev/null 2>&1; then
+        alias top='btop'
+    elif command -v htop >/dev/null 2>&1; then
+        alias top='htop'
+    fi
 
-alias grep='grep --color=auto'
-alias df='df -h'
-alias free='free -h'
-alias ports='ss -tulanp'
-alias glog='git log --graph --oneline --decorate --all --color=always'
-alias gs='git status -sb'
+    alias grep='grep --color=auto'
+    alias df='df -h'
+    alias free='free -h'
+    alias ports='ss -tulanp'
+    alias glog='git log --graph --oneline --decorate --all --color=always'
+    alias gs='git status -sb'
+fi
 
 # ----------------------------------------------------------------------------
 # 3. CYBERPUNK NEON PROMPT (STARSHIP OR BUILT-IN TRUECOLOR FALLBACK)

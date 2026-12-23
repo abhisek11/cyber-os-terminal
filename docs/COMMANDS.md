@@ -589,7 +589,9 @@ cat app.py         # syntax-highlighted
 \cat app.py        # the original cat (bypass the alias)
 ```
 
-Note: the `cat` and `ls` aliases force colors, which adds escape codes when you pipe them (`cat file | jq`). Use `\cat` / `command cat` in pipes until [#28](https://github.com/abhisek11/cyber-os-terminal/issues/28) is fixed.
+`cat` and `ls` only add colors when they write to the terminal, so `cat file.json | jq` and `ls | wc -l` get plain text. `cat` with a flag (`cat -n app.py`) always runs the original `cat`.
+
+Prefer your own `ls`, `cat`, `top` and friends? Set `export CYBER_OS_NO_ALIASES=1` before the line that sources `cyberpunk_shell.sh` in your `~/.bashrc` / `~/.zshrc` to skip every alias in the table above. The `cyber-*` commands stay.
 
 ---
 

@@ -329,7 +329,9 @@ cyber-keygen 48         # longer
 cyber-keygen 16         # for systems with short limits
 ```
 
-Generated values are printed to the screen (and your scrollback) — copy what you need and clear the terminal. The entropy rating is being corrected in [#9](https://github.com/abhisek11/cyber-os-terminal/issues/9).
+Generated values are printed to the screen (and your scrollback) — copy what you need and clear the terminal.
+
+The entropy rating is the generator's strength, `length × log2(alphabet size)`: about 206.7 bits for a 32-character complex password (88 symbols) and 190.5 bits for an alphanumeric one (62 symbols). The complex password always contains at least one lowercase letter, uppercase letter, digit and symbol; a draw that misses a class is discarded and redrawn.
 
 ---
 

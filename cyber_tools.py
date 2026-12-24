@@ -204,6 +204,8 @@ def password_entropy_bits(length: int, alphabet_size: int) -> float:
 
 def generate_password(length: int, char_classes: Tuple[str, ...]) -> str:
     """Draw a password from all classes combined, redrawing until each class appears at least once."""
+    if length < len(char_classes):
+        raise ValueError(f"length must be at least {len(char_classes)} to fit every character class")
     alphabet = "".join(char_classes)
     while True:
         password = "".join(secrets.choice(alphabet) for _ in range(length))

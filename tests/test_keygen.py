@@ -49,6 +49,16 @@ class ComplexPasswordTest(unittest.TestCase):
             for chars in self.CLASSES:
                 self.assertTrue(any(ch in chars for ch in password), (password, chars))
 
+    def test_lengths_too_short_for_every_class_are_rejected(self):
+        for length in (3, 0, -1):
+            with self.subTest(length=length), self.assertRaises(ValueError):
+                cyber_tools.generate_password(length, self.CLASSES)
+
+    def test_keygen_finishes_for_very_short_lengths(self):
+        for length in (3, 0, -1):
+            with self.subTest(length=length):
+                self.assertIn("ULTRA PASSWORD", keygen_output(length))
+
     def test_a_draw_missing_a_class_is_redrawn_whole(self):
         draws = iter("aaaaaaaa" + "aB3!cD4@")
         with mock.patch.object(cyber_tools.secrets, "choice", side_effect=lambda _seq: next(draws)):

@@ -128,9 +128,11 @@ Multi-threaded TCP scanner. For each open port it shows the service name, the pr
 ```bash
 cyber-ports                                   # localhost, common ports
 cyber-ports 127.0.0.1 1-1024                  # first 1024 ports
+cyber-ports 192.168.1.1 common --workers 16 --timeout 1.5   # slower network: fewer probes, longer timeout
 cyber-ports 192.168.1.10 22,80,443            # three specific ports on a LAN box
 cyber-ports localhost 3000-3010,5173,8000     # find which dev servers are running
 python3 cyber_tools.py --ports scanme.nmap.org --range 22,80   # Nmap's public test host
+python3 cyber_tools.py --ports 192.168.1.1 --workers 16 --timeout 1.5   # slower network: fewer probes, longer connect timeout
 ```
 
 ```powershell

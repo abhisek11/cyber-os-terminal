@@ -47,11 +47,17 @@ class ShellArgumentsTest(unittest.TestCase):
             profile = Path(tmp) / "cyberpunk_shell.sh"
             profile.write_text((ROOT / profile.name).read_text(encoding="utf-8"),
                                encoding="utf-8")
-            script = 'export CYBER_HUD_SHOWN=1\nsource "$1"\n'
+            script = 'source "$1"\n'
             script += 'python3() { printf "%s\\0" "$@"; printf "\\n"; }\n'
             script += "\n".join(shlex.join([command, *args]) for command, args, _ in CASES)
-            result = subprocess.run([executable, "-i", "-c", script, "shell-test", str(profile)],
-                                    capture_output=True, timeout=30)
+            # Skip the developer's own startup files (~/.bashrc, ~/.zshrc, ...): anything they print
+            # would be counted as an output line. Keep -i, because the profile only loads in
+            # interactive shells, and set CYBER_HUD_SHOWN before anything runs.
+            no_startup_files = ["--norc", "--noprofile"] if shell == "bash" else ["-f"]
+            env = dict(os.environ, CYBER_HUD_SHOWN="1")
+            result = subprocess.run([executable, *no_startup_files, "-i", "-c", script, "shell-test",
+                                     str(profile)],
+                                    capture_output=True, timeout=30, env=env)
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         lines = result.stdout.splitlines()
         self.assertEqual(len(lines), len(CASES), result.stdout)

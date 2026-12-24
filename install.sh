@@ -4,7 +4,7 @@
 # Usage:
 #   bash install.sh              # Configure .bashrc & .zshrc
 #   bash install.sh --packages   # Install cyber & sci-fi CLI packages (apt / brew / dnf / pacman)
-#   bash install.sh --uninstall  # Restore original shell config
+#   bash install.sh --uninstall  # Restore original shell and Starship config
 # ============================================================================
 
 set -e
@@ -33,6 +33,37 @@ remove_block() {
     fi
 }
 
+STARSHIP_TARGET="$HOME/.config/starship.toml"
+STARSHIP_BACKUP="${STARSHIP_TARGET}.cyber_backup"
+
+# #44: keep a user's own Starship prompt. A config that differs from ours is
+# backed up before ours goes in, and --uninstall puts it back.
+install_starship_config() {
+    mkdir -p "$HOME/.config"
+    if [[ -f "$STARSHIP_TARGET" ]] && ! cmp -s "${SCRIPT_DIR}/starship.toml" "$STARSHIP_TARGET"; then
+        local backup="$STARSHIP_BACKUP"
+        if [[ -e "$backup" ]]; then
+            # The first backup holds the config from before Cyber-OS; never overwrite it.
+            backup="${STARSHIP_BACKUP}.$(date +%Y%m%d%H%M%S)"
+        fi
+        cp "$STARSHIP_TARGET" "$backup"
+        echo -e "  ${YELLOW}⚠ Backed up your Starship config:${RESET} ${backup}"
+    fi
+    cp "${SCRIPT_DIR}/starship.toml" "$STARSHIP_TARGET"
+    echo -e "  ${GREEN}✔ Installed Starship Neon Config:${RESET} ${STARSHIP_TARGET}"
+}
+
+uninstall_starship_config() {
+    if [[ -f "$STARSHIP_BACKUP" ]]; then
+        mv -f "$STARSHIP_BACKUP" "$STARSHIP_TARGET"
+        echo -e "  ${GREEN}✔ Restored your Starship config:${RESET} ${STARSHIP_TARGET}"
+    elif [[ -f "$STARSHIP_TARGET" ]] && cmp -s "${SCRIPT_DIR}/starship.toml" "$STARSHIP_TARGET"; then
+        # Nothing was there before Cyber-OS, so take our copy back out.
+        rm -f "$STARSHIP_TARGET"
+        echo -e "  ${GREEN}✔ Removed the Cyber-OS Starship config:${RESET} ${STARSHIP_TARGET}"
+    fi
+}
+
 install_block() {
     local rc_file="$1"
     if [[ ! -f "$rc_file" ]]; then
@@ -56,6 +87,7 @@ if [[ "$1" == "--uninstall" ]]; then
     remove_block "$HOME/.bashrc"
     remove_block "$HOME/.bash_profile"
     remove_block "$HOME/.zshrc"
+    uninstall_starship_config
     echo -e "${GREEN}✔ Uninstalled cleanly.${RESET}"
     exit 0
 fi
@@ -72,9 +104,7 @@ if [[ -f "$HOME/.zshrc" ]] || command -v zsh >/dev/null 2>&1; then
     install_block "$HOME/.zshrc"
 fi
 
-mkdir -p "$HOME/.config"
-cp "${SCRIPT_DIR}/starship.toml" "$HOME/.config/starship.toml"
-echo -e "  ${GREEN}✔ Installed Starship Neon Config:${RESET} $HOME/.config/starship.toml"
+install_starship_config
 
 if [[ "$1" == "--packages" ]]; then
     echo -e "\n${CYAN}❖ Installing Sci-Fi & Cyber Security CLI Arsenal...${RESET}"

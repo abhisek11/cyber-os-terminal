@@ -263,14 +263,18 @@ Fetches a URL and grades its HTTP security headers from **A+ to F**: `Strict-Tra
 | Argument | Default | Meaning |
 | :-- | :-- | :-- |
 | `url` | `https://github.com` | Full URL including `https://` |
+| `--insecure` | off | Put it after the URL. Skips TLS certificate verification (unsafe; for testing only) |
 
 ```bash
 cyber-headers https://github.com
 cyber-headers https://my-app.vercel.app
 cyber-headers http://localhost:3000      # check your dev server before deploying
+cyber-headers https://self-signed.badssl.com --insecure
 ```
 
-Known issues: certificate checks are disabled and error pages are graded too ([#6](https://github.com/abhisek11/cyber-os-terminal/issues/6)).
+TLS certificates are verified by default. An expired, self-signed or wrong-host certificate stops the check with a red error before anything is graded, because the headers of an intercepted connection prove nothing. `--insecure` turns verification off for that run and prints a red warning. The menu path always keeps verification on.
+
+When the response is an HTTP error (status 400 or above), the tool warns that error pages often lack a site's real headers, so the grade may not describe the site. When redirects were followed, it prints the final URL it graded.
 
 ---
 

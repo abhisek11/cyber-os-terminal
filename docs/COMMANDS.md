@@ -315,7 +315,7 @@ Always quote JWTs and anything with `&`, `=` or `%`. JWT signatures are **not ve
 
 ### `cyber-keygen`
 
-Generates secrets with Python's cryptographically secure `secrets` module: a complex password, an alphanumeric password, an API-style key, an AES-256 hex key, a Base64 secret and a UUIDv4.
+Generates secrets with Python's cryptographically secure `secrets` module: a complex password, an alphanumeric password, an API-style key, an AES-256 hex key, a Base64 secret and a UUIDv4. The requested length is limited to 8–256 characters: lengths below 8 are raised to 8 and lengths above 256 are lowered to 256.
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |
@@ -323,7 +323,7 @@ Generates secrets with Python's cryptographically secure `secrets` module: a com
 
 | Argument | Default | Meaning |
 | :-- | :-- | :-- |
-| `length` | `32` | Length of the passwords |
+| `length` | `32` | Length of the passwords (limited to 8–256; values outside that range are raised or lowered to the nearest limit) |
 
 ```bash
 cyber-keygen            # 32-character passwords

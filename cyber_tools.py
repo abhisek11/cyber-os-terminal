@@ -27,6 +27,7 @@ import concurrent.futures
 import ctypes
 import datetime
 import hashlib
+import ipaddress
 import json
 import math
 import os
@@ -827,21 +828,26 @@ def tool_recon(target: str):
             rev_host = "No PTR record"
         print(f"  {GRAY}▸ Reverse PTR    :{RESET} {WHITE}{rev_host}{RESET}")
 
-    if primary_ip and not primary_ip.startswith(("127.", "10.", "192.168.")):
+    if primary_ip:
         print(f"\n  {PURPLE}{BOLD}[2] ASN & GEOLOCATION TELEMETRY{RESET}")
+    if primary_ip and not ipaddress.ip_address(primary_ip).is_global:
+        print(f"  {GRAY}▸ {primary_ip} is not a public address, so it is not sent to a lookup service.{RESET}")
+    elif primary_ip:
         try:
             req = urllib.request.Request(
-                f"http://ip-api.com/json/{primary_ip}?fields=status,country,regionName,city,isp,org,as",
+                f"https://ipwho.is/{primary_ip}",
                 headers={"User-Agent": f"CyberOS-Recon/{__version__}"},
             )
             with urllib.request.urlopen(req, timeout=3.0) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-                if data.get("status") == "success":
-                    print(f"  {GRAY}▸ ASN / ISP      :{RESET} {YELLOW}{data.get('as', '—')} ({data.get('isp', '—')}){RESET}")
-                    print(f"  {GRAY}▸ Organization   :{RESET} {WHITE}{data.get('org', '—')}{RESET}")
+                if data.get("success"):
+                    conn = data.get("connection") or {}
+                    asn = f"AS{conn['asn']}" if conn.get("asn") else "—"
+                    print(f"  {GRAY}▸ ASN / ISP      :{RESET} {YELLOW}{asn} ({conn.get('isp') or '—'}){RESET}")
+                    print(f"  {GRAY}▸ Organization   :{RESET} {WHITE}{conn.get('org') or '—'}{RESET}")
                     print(
-                        f"  {GRAY}▸ Geo Location   :{RESET} {GREEN}{data.get('city', '—')}, "
-                        f"{data.get('regionName', '—')}, {data.get('country', '—')}{RESET}"
+                        f"  {GRAY}▸ Geo Location   :{RESET} {GREEN}{data.get('city') or '—'}, "
+                        f"{data.get('region') or '—'}, {data.get('country') or '—'}{RESET}"
                     )
         except Exception:
             print(f"  {GRAY}▸ External ASN lookup skipped or offline.{RESET}")

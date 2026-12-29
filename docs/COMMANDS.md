@@ -232,7 +232,7 @@ cyber-recon 1.1.1.1
 cyber-recon mycompany.com      # check your own MX/TXT (SPF, DMARC) records
 ```
 
-The ASN/geo lookup sends the IP to a public service ([#7](https://github.com/abhisek11/cyber-os-terminal/issues/7) tracks making it HTTPS and skipping private ranges).
+The ASN/geo lookup sends the first IPv4 address to a public service, [ipwho.is](https://ipwhois.io/documentation), over HTTPS. Private, loopback, link-local and other non-public addresses are never sent.
 
 ### `cyber-ssl`
 

@@ -26,6 +26,7 @@ import base64
 import concurrent.futures
 import ctypes
 import datetime
+import errno
 import hashlib
 import json
 import math
@@ -475,12 +476,45 @@ def positive_float(text: str) -> float:
     return value
 
 
-def probe_port(host: str, port: int, timeout: float = 0.4) -> Tuple[int, bool, str]:
+# Results of connect_ex() that simply mean "nothing answered here": the port is closed or filtered.
+_CLOSED_PORT_ERRNOS = frozenset(
+    getattr(errno, name) for name in (
+        "ECONNREFUSED", "ETIMEDOUT", "EAGAIN", "EWOULDBLOCK", "ECONNRESET", "ECONNABORTED",
+    ) if hasattr(errno, name)
+)
+_RESOURCE_ERRNOS = frozenset(
+    getattr(errno, name) for name in ("EMFILE", "ENFILE", "ENOBUFS", "ENOMEM", "WSAEMFILE") if hasattr(errno, name)
+)
+# Errors that mean the target network cannot be reached at all.
+_NETWORK_ERRNOS = frozenset(
+    getattr(errno, name) for name in ("ENETUNREACH", "EHOSTUNREACH", "ENETDOWN") if hasattr(errno, name)
+)
+
+
+def _socket_error_text(code: int) -> str:
+    """Readable text for a socket error code, also for WinSock codes on Windows."""
+    if os.name == "nt" and code >= 10000:
+        try:
+            return ctypes.FormatError(code).strip().rstrip(".")
+        except Exception:
+            pass
+    text = os.strerror(code)
+    if text.startswith("Unknown error"):
+        return errno.errorcode.get(code, f"error {code}")
+    return text
+
+
+def probe_port_detail(host: str, port: int, timeout: float = 0.4) -> Tuple[int, bool, str, Optional[int]]:
+    """Probe one TCP port. The last item is None unless the probe itself failed (local or network
+    error such as EMFILE or ENETUNREACH), so that failures are not mistaken for closed ports."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(timeout)
-            if s.connect_ex((host, port)) != 0:
-                return port, False, ""
+            code = s.connect_ex((host, port))
+            if code != 0:
+                if code in _CLOSED_PORT_ERRNOS:
+                    return port, False, "", None
+                return port, False, "", code
             banner = ""
             try:
                 if port in (80, 3000, 5000, 5173, 8000, 8080, 8888):
@@ -492,9 +526,20 @@ def probe_port(host: str, port: int, timeout: float = 0.4) -> Tuple[int, bool, s
                     banner = re.sub(r"[^\x20-\x7e]", "", first_line)[:36]
             except Exception:
                 pass
-            return port, True, banner
+            return port, True, banner, None
+    except socket.timeout:
+        return port, False, "", None
+    except OSError as e:
+        if e.errno is None or e.errno in _CLOSED_PORT_ERRNOS:
+            return port, False, "", None
+        return port, False, "", e.errno
     except Exception:
-        return port, False, ""
+        return port, False, "", None
+
+
+def probe_port(host: str, port: int, timeout: float = 0.4) -> Tuple[int, bool, str]:
+    port, is_open, banner, _ = probe_port_detail(host, port, timeout)
+    return port, is_open, banner
 
 
 def tool_port_scanner(target: str, port_spec: str = "common", timeout: float = 0.4, workers: int = 64):
@@ -519,18 +564,41 @@ def tool_port_scanner(target: str, port_spec: str = "common", timeout: float = 0
 
     t0 = time.time()
     open_ports: List[Tuple[int, str]] = []
+    probe_errors: Dict[int, int] = {}
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
-        futures = [executor.submit(probe_port, ip, p, timeout) for p in ports]
+        futures = [executor.submit(probe_port_detail, ip, p, timeout) for p in ports]
         for fut in concurrent.futures.as_completed(futures):
-            port, is_open, banner = fut.result()
-            if is_open:
+            port, is_open, banner, err = fut.result()
+            if err is not None:
+                probe_errors[err] = probe_errors.get(err, 0) + 1
+            elif is_open:
                 open_ports.append((port, banner))
 
     open_ports.sort(key=lambda x: x[0])
     elapsed = time.time() - t0
 
+    failed = sum(probe_errors.values())
+    if failed == len(ports) and len(probe_errors) == 1:
+        code = next(iter(probe_errors))
+        if code in _NETWORK_ERRNOS:
+            print(truncate_visible(
+                f"  {RED}\u2716 {_socket_error_text(code)}: no port of {target} could be tested ({elapsed:.2f}s).{RESET}",
+                BOX_INNER_WIDTH,
+            ) + "\n")
+            return
+    if failed:
+        code = max(probe_errors, key=probe_errors.get)
+        hint = " Try fewer --workers." if code in _RESOURCE_ERRNOS else ""
+        print(truncate_visible(
+            f"  {YELLOW}\u26a0 {plural(failed, 'port')} could not be probed ({_socket_error_text(code)}).{hint}{RESET}", BOX_INNER_WIDTH
+        ))
+    tested = len(ports) - failed
+
     if not open_ports:
+        if failed:
+            print(f"  {YELLOW}\u25cb No open TCP ports detected among {tested} tested ports ({elapsed:.2f}s).{RESET}\n")
+            return
         print(f"  {YELLOW}○ No open TCP ports detected among {len(ports)} scanned ports ({elapsed:.2f}s).{RESET}\n")
         return
 

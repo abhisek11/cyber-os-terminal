@@ -76,7 +76,7 @@
 | :--- | :--- |
 | Everything | Python **3.8+**, Git, a terminal with 24-bit TrueColor (Windows Terminal, iTerm2, Kitty, WezTerm, GNOME Terminal, VS Code…) |
 | Nice icons in the prompt | A [Nerd Font](https://www.nerdfonts.com/) set as your terminal font |
-| `cyber-cockpit` | `tmux` |
+| `cyber-cockpit` | `tmux` (Linux/macOS) or Windows Terminal (`wt`) on Windows |
 | `cyber-recon` DNS records | `dig` (dnsutils / bind) |
 | `cyber-nmap` | `nmap` (falls back to the built-in scanner) |
 | `cyber-cam` | A webcam, a Chromium-based browser, and internet access (MediaPipe loads from jsDelivr) |
@@ -145,7 +145,7 @@ The installer backs up your shell rc file to `<file>.cyber_backup` before editin
 | **`hud`** | `hud` | Render the Cyberpunk Neon system, thread & job telemetry banner |
 | **`cyber-watch`** | `cyber-watch` | Live auto-refreshing 1Hz telemetry cockpit monitor |
 | **`cyber-matrix`** | `cyber-matrix` | TrueColor Cyberpunk digital rain animation |
-| **`cyber-cockpit`** | `cyber-cockpit` | Launch split-pane Tmux Cyberpunk cockpit |
+| **`cyber-cockpit`** | `cyber-cockpit` | Launch split-pane Cyberpunk cockpit (tmux / Windows Terminal) |
 | **`cyber-cam`** | `cyber-cam` | Launch Live Camera Face ID, Age/Mood CNN, 3D Hand Gesture, ASL & Voice Cockpit |
 | **`cyber-search`** | `cyber-search claude` | Omni-Search across Local Files, Browser History & Live Web simultaneously |
 | **`cyber-find`** | `cyber-find "API_KEY" .` | Search local filenames and inside-file source code |

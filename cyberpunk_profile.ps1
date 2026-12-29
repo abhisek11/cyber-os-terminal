@@ -89,9 +89,21 @@ function cyber-cam {
     & $PythonExe (Join-Path $CyberDir "cyber_vision.py") @args
 }
 
+# Cockpit multiplexer launcher (Windows Terminal split if available, else live HUD)
+function cyber-cockpit {
+    $HudScript = Join-Path $CyberDir "scifi_hud.py"
+    if (Get-Command wt -ErrorAction SilentlyContinue) {
+        & wt -w 0 split-pane --size 0.4 -- $PythonExe $HudScript --watch
+    } else {
+        & $PythonExe $HudScript --watch
+    }
+}
+
+# Multi-word queries: the rest of the line is the query, like "${*}" in bash/zsh
 function cyber-search {
-    param([string]$Query = "cyber")
-    & $PythonExe (Join-Path $CyberDir "cyber_search.py") --omni $Query
+    param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Query = @())
+    $q = if ($Query) { $Query -join ' ' } else { 'cyber' }
+    & $PythonExe (Join-Path $CyberDir "cyber_search.py") --omni $q
 }
 
 function cyber-find {
@@ -100,13 +112,15 @@ function cyber-find {
 }
 
 function cyber-history {
-    param([string]$Query = "recent")
-    & $PythonExe (Join-Path $CyberDir "cyber_search.py") --history $Query
+    param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Query = @())
+    $q = if ($Query) { $Query -join ' ' } else { 'recent' }
+    & $PythonExe (Join-Path $CyberDir "cyber_search.py") --history $q
 }
 
 function cyber-web {
-    param([string]$Query = "cybersecurity")
-    & $PythonExe (Join-Path $CyberDir "cyber_search.py") --web $Query
+    param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Query = @())
+    $q = if ($Query) { $Query -join ' ' } else { 'cybersecurity' }
+    & $PythonExe (Join-Path $CyberDir "cyber_search.py") --web $q
 }
 
 # ----------------------------------------------------------------------------

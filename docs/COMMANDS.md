@@ -168,7 +168,7 @@ It finds the owning process with `lsof`, then `ss` or `fuser` on Linux, or `nets
 
 ### `cyber-jobs`
 
-Counts every process and live thread, ranks the top processes by thread count and memory, and lists scheduled work: your crontab, `/etc/cron.*`, systemd timers and running services on Linux, and Task Scheduler on Windows.
+Counts every process and live thread, ranks the top processes by thread count and memory, and lists scheduled work: your crontab, `/etc/cron.*`, systemd timers and running services on Linux, `launchd` agents and daemons on macOS, and Task Scheduler on Windows.
 
 | Shortcut | PowerShell | Direct |
 | :-- | :-- | :-- |
@@ -180,7 +180,7 @@ cyber-jobs | less -R        # scroll through a long list
 sudo python3 cyber_tools.py --jobs     # include root's crontab
 ```
 
-macOS `launchd` jobs aren't listed yet ([#27](https://github.com/abhisek11/cyber-os-terminal/issues/27)).
+On macOS it reads the `.plist` files in `~/Library/LaunchAgents`, `/Library/LaunchAgents` and `/Library/LaunchDaemons` and shows each job's label and command. Apple's own jobs in `/System/Library` aren't listed, and a listed job isn't necessarily loaded: `launchctl list` shows that.
 
 ### `cyber-conn`
 

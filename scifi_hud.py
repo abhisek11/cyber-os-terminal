@@ -441,6 +441,19 @@ def get_threads_and_jobs_summary() -> Tuple[int, int, int]:
                     )
                 except Exception:
                     pass
+        if OS_NAME == "Darwin":
+            # One .plist file per launchd job; `cyber-jobs` lists them.
+            for launchd_dir in ("~/Library/LaunchAgents", "/Library/LaunchAgents", "/Library/LaunchDaemons"):
+                try:
+                    sched_count += len(
+                        [
+                            f
+                            for f in os.listdir(os.path.expanduser(launchd_dir))
+                            if f.endswith(".plist") and not f.startswith(".")
+                        ]
+                    )
+                except OSError:
+                    pass
         if sched_count == 0 and OS_NAME == "Linux":
             # Count active background service/timer daemons from /proc
             try:

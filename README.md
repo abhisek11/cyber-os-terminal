@@ -54,7 +54,7 @@
 - **🧵 Live Thread Counts, Process Telemetry & Scheduled Jobs Scanner (`cyber-jobs`)**:
   - Aggregates total active processes and **total live OS threads** across the system.
   - Ranks top processes by live thread count and memory footprint.
-  - Audits scheduled jobs across User Crontab, `/etc/cron.*`, Systemd Timers, Active Service Daemons, and Windows Task Scheduler (macOS `launchd` support is [open for contributors](https://github.com/abhisek11/cyber-os-terminal/issues)).
+  - Audits scheduled jobs across User Crontab, `/etc/cron.*`, Systemd Timers, Active Service Daemons, macOS `launchd` agents and daemons, and Windows Task Scheduler.
 - **🛡️ 13-Module Cybersecurity & Reconnaissance Arsenal (`cyber-tools`)**:
   - **Domain / IP Recon (`cyber-recon`)**: IPv4/IPv6 DNS resolution, Reverse PTR, ASN/ISP geolocation, and `dig` MX/NS/TXT interrogation.
   - **SSL/TLS Certificate Inspector (`cyber-ssl`)**: Audits TLS protocol version, cipher suites, X.509 issuer, SAN domains, and days until expiration.

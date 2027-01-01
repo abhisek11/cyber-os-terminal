@@ -71,6 +71,14 @@ BOX_INNER_WIDTH = 86
 OS_NAME = platform.system()
 
 
+def safe_text(s: str) -> str:
+    """Replace C0, DEL, and C1 terminal control characters with the replacement char."""
+    return "".join(
+        "\ufffd" if (ord(ch) <= 0x1F or ord(ch) == 0x7F or 0x80 <= ord(ch) <= 0x9F) else ch
+        for ch in s
+    )
+
+
 def visible_len(text: str) -> int:
     """Terminal display width: strips ANSI codes and counts wide glyphs (e.g. ⚡) as 2 columns."""
     return sum(
@@ -384,9 +392,9 @@ def render_browser_history(query: str = "recent", limit: int = 25):
             f"  {CYAN}{BOLD}{r['browser']:<12}{RESET} "
             f"{PURPLE}{r['time']:<17}{RESET} "
             f"{YELLOW}{str(r['visits']):<8}{RESET} "
-            f"{WHITE}{BOLD}{r['title']}{RESET}"
+            f"{WHITE}{BOLD}{safe_text(r['title'])}{RESET}"
         )
-        print(f"  {' ' * 39}{GREEN}{r['url'][:82]}{RESET}")
+        print(f"  {' ' * 39}{GREEN}{safe_text(r['url'])[:82]}{RESET}")
     print()
 
 

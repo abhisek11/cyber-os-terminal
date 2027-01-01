@@ -134,6 +134,14 @@ COMMON_PORTS: Dict[int, str] = {
 }
 
 
+def safe_text(s: str) -> str:
+    """Replace C0, DEL, and C1 terminal control characters with the replacement char."""
+    return "".join(
+        "\ufffd" if (ord(ch) <= 0x1F or ord(ch) == 0x7F or 0x80 <= ord(ch) <= 0x9F) else ch
+        for ch in s
+    )
+
+
 def visible_len(text: str) -> int:
     """Terminal display width: strips ANSI codes and counts wide glyphs (e.g. ⚡) as 2 columns."""
     return sum(
@@ -787,7 +795,7 @@ def tool_jobs_and_threads():
     if user_cron_jobs:
         print(f"\n  {CYAN}Active User Crontab Entries:{RESET}")
         for job in user_cron_jobs[:8]:
-            print(f"    {GREEN}• {job[:76]}{RESET}")
+            print(f"    {GREEN}• {safe_text(job)[:76]}{RESET}")
     print()
 
 

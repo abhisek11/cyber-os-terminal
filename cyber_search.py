@@ -313,8 +313,9 @@ def search_browser_history(query: str = "", limit: int = 25) -> List[Dict[str, A
                     FROM urls
                     WHERE (url LIKE ? OR title LIKE ?)
                     ORDER BY last_visit_time DESC
+                    LIMIT ?
                     """,
-                    (like_pat, like_pat),
+                    (like_pat, like_pat, limit),
                 )
                 for url, title, vcount, last_vt in cur.fetchall():
                     # Chrome timestamp is microseconds since 1601-01-01
@@ -340,8 +341,9 @@ def search_browser_history(query: str = "", limit: int = 25) -> List[Dict[str, A
                     FROM moz_places
                     WHERE (url LIKE ? OR title LIKE ?) AND visit_count > 0
                     ORDER BY last_visit_date DESC
+                    LIMIT ?
                     """,
-                    (like_pat, like_pat),
+                    (like_pat, like_pat, limit),
                 )
                 for url, title, vcount, last_vd in cur.fetchall():
                     visited_at = None
